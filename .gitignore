@@ -1,0 +1,11 @@
+# WorkBuddy workspace metadata
+.workbuddy/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Keil per-user GUI state
+*.uvguix.*

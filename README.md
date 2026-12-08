@@ -45,21 +45,13 @@
 | 主控 | STM32F401CCU6 核心板，SYSCLK 50MHz（HSE 25MHz） |
 | 串口 | USART1，PA9 = TX / PA10 = RX，115200 8N1 |
 | 板载 LED | PC13 |
-| 固件 | `serial_f401/hex/test_uart_block.hex`（md5 `6d1d75dee21af5918f766139a4537065`） |
+| 固件 | `serial_f401/hex/test_uart_block.hex`（md5 `d5cfe9eb4f0b47def92c556c0ec82790`） |
 
-功能：**双向通信**。上电主动打印握手行；之后每次收到上位机 5 字节数据，
-首字节为 `'c'` 时翻转 PC13，并把收到的字节以十六进制连同两个计数器回传：
-
-```
-UART ready: 115200 8N1, send 5 bytes        <- 上电握手
-RX:63 31 32 33 34 LED:1 N:1                 <- 发 c1234 后的回包
-```
-
-`RX` 是本次收到的 5 个字节（`'c'` = `0x63`），`LED` 是累计翻转次数，
-`N` 是累计接收帧数。收发都走轮询 `HAL_UART_Receive/Transmit`，不占中断、不建 DMA。
+功能：**双向通信**。单片机逐字节接收上位机数据，收到字符 `c` 就翻转 PC13，
+并通过 `HAL_UART_Transmit()` 回传 `Pin Toggle Already` 作为调试信息。
 
 测试方法：USB-TTL 模块与板子**交叉连接**（模块 TXD → PA10、模块 RXD → PA9、GND 共地），
-串口助手按 115200 8N1 发送 5 字节 `cxxxx`，应收到对应的 `RX:` 回包并看到 PC13 翻转。
+串口助手按 115200 8N1 发送 `c`，LED 翻转且接收框显示 `Pin Toggle Already`。
 详细说明见 [`serial_f401/README.md`](serial_f401/README.md)。
 
 ## 开发环境
@@ -89,5 +81,4 @@ RX:63 31 32 33 34 LED:1 N:1                 <- 发 c1234 后的回包
 
 - `car_f427`：hex 与去注释前**字节完全一致**（md5 `7b60955ef6f097e61ede662d71b4eb8b`），
   可以确认删掉的只有注释文本、没有动逻辑；
-- `serial_f401`：去注释后同样字节一致；其后在此基础上补了串口回传功能，
-  现在的固件 md5 是 `6d1d75dee21af5918f766139a4537065`，与原始版本不同是功能变更所致。
+- `serial_f401`：同样字节一致（md5 `d5cfe9eb4f0b47def92c556c0ec82790`）。

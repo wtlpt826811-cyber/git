@@ -9,3 +9,22 @@ Thumbs.db
 
 # Keil per-user GUI state
 *.uvguix.*
+
+# Keil / ARMCC build output (source and firmware .hex are kept)
+*.o
+*.crf
+*.d
+*.dep
+*.axf
+*.lnp
+*.map
+*.lst
+*.iex
+*.htm
+*.sct
+*.__i
+*._ia
+
+# Python cache
+__pycache__/
+*.pyc

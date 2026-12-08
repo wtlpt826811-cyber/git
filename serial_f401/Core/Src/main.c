@@ -18,6 +18,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define UART_RX_LEN         5U
+#define UART_TX_LEN         48U
+#define UART_TX_TIMEOUT_MS  100U
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -30,17 +33,65 @@
 /* USER CODE BEGIN PV */
 
 uint8_t RxData[10];
+uint8_t TxData[UART_TX_LEN];
+uint32_t s_rxCount;
+uint32_t s_ledCount;
+
+static const char kBootMsg[] = "UART ready: 115200 8N1, send 5 bytes\r\n";
 
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+static uint32_t App_AppendHex8(uint8_t *p, uint8_t v);
+static uint32_t App_AppendDec(uint8_t *p, uint32_t v);
+static void App_SendReply(const uint8_t *buf, uint32_t n);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+
+static uint32_t App_AppendHex8(uint8_t *p, uint8_t v)
+{
+  static const char kHex[] = "0123456789ABCDEF";
+
+  p[0] = (uint8_t)kHex[(v >> 4) & 0x0FU];
+  p[1] = (uint8_t)kHex[v & 0x0FU];
+  return 2U;
+}
+
+static uint32_t App_AppendDec(uint8_t *p, uint32_t v)
+{
+  uint8_t tmp[10];
+  uint32_t n = 0U;
+  uint32_t i;
+
+  if (v == 0U)
+  {
+    p[0] = (uint8_t)'0';
+    return 1U;
+  }
+
+  while ((v > 0U) && (n < sizeof(tmp)))
+  {
+    tmp[n] = (uint8_t)('0' + (v % 10U));
+    v /= 10U;
+    n++;
+  }
+
+  for (i = 0U; i < n; i++)
+  {
+    p[i] = tmp[n - 1U - i];
+  }
+
+  return n;
+}
+
+static void App_SendReply(const uint8_t *buf, uint32_t n)
+{
+  (void)HAL_UART_Transmit(&huart1, (uint8_t *)buf, (uint16_t)n, UART_TX_TIMEOUT_MS);
+}
 
 /* USER CODE END 0 */
 
@@ -76,17 +127,67 @@ int main(void)
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
 
+  App_SendReply((const uint8_t *)kBootMsg, (uint32_t)sizeof(kBootMsg) - 1U);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    HAL_UART_Receive(&huart1, RxData, 5, 1000);
-    if(RxData[0] == 'c')
+    if (HAL_UART_Receive(&huart1, RxData, UART_RX_LEN, 1000U) == HAL_OK)
     {
-      HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
-      RxData[0] = 0;
+      uint32_t len = 0U;
+      uint32_t i;
+
+      s_rxCount++;
+
+      if (RxData[0] == 'c')
+      {
+        HAL_GPIO_TogglePin(GPIOC, GPIO_PIN_13);
+        s_ledCount++;
+      }
+
+      TxData[len] = 'R';
+      len++;
+      TxData[len] = 'X';
+      len++;
+      TxData[len] = ':';
+      len++;
+
+      for (i = 0U; i < UART_RX_LEN; i++)
+      {
+        len += App_AppendHex8(&TxData[len], RxData[i]);
+        TxData[len] = ' ';
+        len++;
+      }
+
+      TxData[len] = 'L';
+      len++;
+      TxData[len] = 'E';
+      len++;
+      TxData[len] = 'D';
+      len++;
+      TxData[len] = ':';
+      len++;
+      len += App_AppendDec(&TxData[len], s_ledCount);
+
+      TxData[len] = ' ';
+      len++;
+      TxData[len] = 'N';
+      len++;
+      TxData[len] = ':';
+      len++;
+      len += App_AppendDec(&TxData[len], s_rxCount);
+
+      TxData[len] = '\r';
+      len++;
+      TxData[len] = '\n';
+      len++;
+
+      App_SendReply(TxData, len);
+
+      RxData[0] = 0U;
     }
     /* USER CODE END WHILE */
 

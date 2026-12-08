@@ -45,17 +45,22 @@
 | 主控 | STM32F401CCU6 核心板，SYSCLK 50MHz（HSE 25MHz） |
 | 串口 | USART1，PA9 = TX / PA10 = RX，115200 8N1 |
 | 板载 LED | PC13 |
-| 固件 | `serial_f401/hex/test_uart_block.hex` |
+| 固件 | `serial_f401/hex/test_uart_block.hex`（md5 `6d1d75dee21af5918f766139a4537065`） |
 
-功能：单片机持续以阻塞方式接收上位机下发的 5 字节数据，
-首字节为 `'c'` 时翻转 PC13，用于验证「电脑 → 单片机」方向的通信链路。
+功能：**双向通信**。上电主动打印握手行；之后每次收到上位机 5 字节数据，
+首字节为 `'c'` 时翻转 PC13，并把收到的字节以十六进制连同两个计数器回传：
+
+```
+UART ready: 115200 8N1, send 5 bytes        <- 上电握手
+RX:63 31 32 33 34 LED:1 N:1                 <- 发 c1234 后的回包
+```
+
+`RX` 是本次收到的 5 个字节（`'c'` = `0x63`），`LED` 是累计翻转次数，
+`N` 是累计接收帧数。收发都走轮询 `HAL_UART_Receive/Transmit`，不占中断、不建 DMA。
 
 测试方法：USB-TTL 模块与板子**交叉连接**（模块 TXD → PA10、模块 RXD → PA9、GND 共地），
-串口助手按 115200 8N1 发送 5 字节 `cxxxx`，观察到 PC13 翻转即通信成功。
+串口助手按 115200 8N1 发送 5 字节 `cxxxx`，应收到对应的 `RX:` 回包并看到 PC13 翻转。
 详细说明见 [`serial_f401/README.md`](serial_f401/README.md)。
-
-> 该工程目前只实现了接收方向，尚未调用 `HAL_UART_Transmit()` 回传调试信息；
-> 硬件上 `UART_MODE_TX_RX` 双向已配置好，补发送代码即可。
 
 ## 开发环境
 
@@ -80,5 +85,9 @@
   其中的 ST 文件头版权块因位于 `USER CODE BEGIN Header` 区内会被一并剔除；
 - `Drivers/` 下的 HAL 驱动与 CMSIS：未做改动，ST 版权头与许可声明原样保留。
 
-`car_f427` 与 `serial_f401` 去注释后均重新编译验证（`0 Error / 0 Warning`），
-生成的 hex 与去注释前字节完全一致。
+`car_f427` 与 `serial_f401` 去注释后均重新编译验证，结果都是 `0 Error / 0 Warning`（AC5）：
+
+- `car_f427`：hex 与去注释前**字节完全一致**（md5 `7b60955ef6f097e61ede662d71b4eb8b`），
+  可以确认删掉的只有注释文本、没有动逻辑；
+- `serial_f401`：去注释后同样字节一致；其后在此基础上补了串口回传功能，
+  现在的固件 md5 是 `6d1d75dee21af5918f766139a4537065`，与原始版本不同是功能变更所致。
